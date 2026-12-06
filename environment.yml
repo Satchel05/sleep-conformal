@@ -1,0 +1,17 @@
+name: sleep-conformal
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy
+  - pandas
+  - pyarrow
+  - scipy
+  - scikit-learn
+  - matplotlib
+  - xlrd
+  - pytest
+  - requests
+  - pytorch
+  - mne-base
+  - pip
