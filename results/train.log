@@ -1,0 +1,22 @@
+device: mps
+train 98623 epochs, val 25665 epochs
+class weights: {'W': np.float32(0.57), 'N1': np.float32(1.89), 'N2': np.float32(0.58), 'N3': np.float32(3.03), 'REM': np.float32(1.52)}
+epoch  1  loss 0.7718  val macro-F1 0.7333  (23s)
+epoch  2  loss 0.6451  val macro-F1 0.7118  (22s)
+epoch  3  loss 0.6144  val macro-F1 0.7422  (20s)
+epoch  4  loss 0.5910  val macro-F1 0.7216  (21s)
+epoch  5  loss 0.5772  val macro-F1 0.7281  (20s)
+epoch  6  loss 0.5603  val macro-F1 0.7277  (21s)
+epoch  7  loss 0.5456  val macro-F1 0.7451  (22s)
+epoch  8  loss 0.5355  val macro-F1 0.7268  (22s)
+epoch  9  loss 0.5233  val macro-F1 0.7429  (22s)
+epoch 10  loss 0.5081  val macro-F1 0.7289  (21s)
+epoch 11  loss 0.4949  val macro-F1 0.7180  (21s)
+epoch 12  loss 0.4801  val macro-F1 0.7379  (22s)
+epoch 13  loss 0.4622  val macro-F1 0.7229  (21s)
+epoch 14  loss 0.4523  val macro-F1 0.7170  (22s)
+epoch 15  loss 0.4339  val macro-F1 0.7107  (23s)
+early stop; best epoch 7 (val macro-F1 0.7451)
+  split     n  accuracy  macro_f1  kappa  f1_W  f1_N1  f1_N2  f1_N3  f1_REM
+sc_test 38282     0.718     0.658  0.620 0.894  0.390  0.744  0.600   0.661
+st_test 42467     0.623     0.560  0.465 0.600  0.326  0.737  0.699   0.439
