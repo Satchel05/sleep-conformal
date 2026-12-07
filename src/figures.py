@@ -81,6 +81,29 @@ def fig_drug():
     plt.close(fig)
 
 
+def fig_drug_overall():
+    """Compact E3a for slides: all epochs only, one line per subject."""
+    paired = pd.read_csv(C.RESULTS / "e3a_paired.csv")
+    t = pd.read_csv(C.RESULTS / "e3a_wilcoxon.csv").set_index("stage").loc["all"]
+    p = paired[paired.stage == "all"].pivot(index="subject", columns="drug", values="coverage").dropna()
+    fig, ax = plt.subplots(figsize=(4.2, 4.2))
+    for _, r in p.iterrows():
+        ax.plot([0, 1], [r.placebo, r.temazepam], color=GRAY, lw=1, alpha=0.7, zorder=2)
+    ax.scatter(np.zeros(len(p)), p.placebo, s=36, color=BLUE, edgecolor="white", linewidth=1.2, zorder=3)
+    ax.scatter(np.ones(len(p)), p.temazepam, s=36, color=ORANGE, edgecolor="white", linewidth=1.2, zorder=3)
+    ax.plot([0, 1], [p.placebo.mean(), p.temazepam.mean()], color=INK, lw=2.5, zorder=4)
+    for x, v in ((0, p.placebo.mean()), (1, p.temazepam.mean())):
+        ax.text(x + (-0.1 if x == 0 else 0.1), v, f"{v:.1%}", ha="right" if x == 0 else "left", va="center",
+                fontsize=10, color=INK, fontweight="bold")
+    ax.set_xticks([0, 1], ["Placebo night", "Temazepam night"])
+    ax.set_xlim(-0.45, 1.45)
+    ax.axhline(TARGET, ls="--", lw=1.2, color=INK, zorder=1)
+    ax.set_ylabel("Per-subject coverage")
+    ax.set_title(f"22 ST subjects, paired · Wilcoxon p = {t.p:.2f}", fontsize=10, loc="left")
+    fig.savefig(C.FIGURES / "e3a_overall.png")
+    plt.close(fig)
+
+
 def fig_example_night(rid: str | None = None):
     """One ST night: true stage, CNN prediction, and prediction-set size underneath."""
     d = pd.read_parquet(C.RESULTS / "sets_split.parquet")
@@ -221,6 +244,7 @@ if __name__ == "__main__":
     fig_confusion()
     fig_shift()
     fig_drug()
+    fig_drug_overall()
     fig_example_night()
     if (C.RESULTS / "e4.csv").exists():
         fig_age()
