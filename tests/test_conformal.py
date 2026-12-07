@@ -53,3 +53,35 @@ def test_scores_and_sets():
     assert sets[1].tolist() == [False, False, False, False, True]
     per_class = predict_sets(probs, np.array([0.1, 0.9, 0.0, 0.0, 0.0]))
     assert per_class[0].tolist() == [False, True, False, False, False]
+
+
+def test_class_conditional_coverage_per_class():
+    from src.conformal import ClassConditional
+    rng = np.random.default_rng(1)
+    covs = []
+    for _ in range(100):
+        probs, y = synthetic(rng, 4000)
+        cp = ClassConditional(ALPHA, K).fit(probs[:2000], y[:2000])
+        sets, yt = cp.predict(probs[2000:]), y[2000:]
+        hit = sets[np.arange(len(yt)), yt]
+        covs.append([hit[yt == k].mean() for k in range(K)])
+    per_class = np.mean(covs, 0)
+    assert np.all(np.abs(per_class - (1 - ALPHA)) < 0.015), per_class
+
+
+def test_aci_long_run_coverage_under_shift():
+    from src.conformal import aci_sets
+    rng = np.random.default_rng(2)
+    probs_c, y_c = synthetic(rng, 2000)
+    probs_t, y_t = synthetic(rng, 20000)
+    # Shift: on the test stream 20% of labels are replaced at random, so the classifier is
+    # overconfident relative to calibration and split conformal under-covers.
+    flip = rng.random(len(y_t)) < 0.2
+    y_t = np.where(flip, rng.integers(0, K, len(y_t)), y_t)
+    split = SplitConformal(ALPHA).fit(probs_c, y_c).predict(probs_t)
+    sets, trace, labeled = aci_sets(probs_t, y_t, np.zeros(len(y_t)), scores(probs_c, y_c), ALPHA, 0.005)
+    cov_split = split[np.arange(len(y_t)), y_t].mean()
+    cov_aci = sets[np.arange(len(y_t)), y_t].mean()
+    assert cov_split < 0.88  # shift breaks split conformal
+    assert abs(cov_aci - (1 - ALPHA)) < 0.01, cov_aci
+    assert labeled.all()

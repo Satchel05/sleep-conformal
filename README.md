@@ -18,7 +18,8 @@ python -m src.data download            # streams each recording: download -> .np
 python -m src.data summary             # epoch counts and stage distribution per subset
 python -m src.data splits              # subject-level, age-stratified split (seed 42)
 python -m src.train                    # trains once, writes results/probs.parquet
-python -m src.experiments              # E1, E2, E3a -> results/*.csv (seconds, no retraining)
+python -m src.experiments              # E1, E2, E3a + re-split diagnostic -> results/*.csv (seconds)
+python -m src.experiments --phase4     # E3b age, E4 methods (per-stage, recalibration, ACI), E4r curve
 python -m src.figures                  # figures/*.png
 ```
 

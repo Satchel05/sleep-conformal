@@ -8,7 +8,7 @@ import pandas as pd
 
 from src import config as C
 
-BLUE, ORANGE, GRAY, INK, MUTED = "#2a78d6", "#eb6834", "#9a9893", "#0b0b0b", "#52514e"
+BLUE, ORANGE, AQUA, GRAY, INK, MUTED = "#2a78d6", "#eb6834", "#1baf7a", "#9a9893", "#0b0b0b", "#52514e"
 TARGET = 1 - C.ALPHA
 plt.rcParams.update({
     "figure.dpi": 150, "savefig.dpi": 200, "savefig.bbox": "tight", "font.size": 10,
@@ -139,9 +139,91 @@ def fig_confusion():
     plt.close(fig)
 
 
+def fig_age():
+    """E3b: per-subject coverage vs age, SC test vs ST. Is the ST drop explained by age?"""
+    ps = pd.read_csv(C.RESULTS / "e3b_per_subject.csv")
+    fig, ax = plt.subplots(figsize=(6.5, 3.8))
+    for split, color, label in (("sc_test", BLUE, "SC test (home, healthy)"),
+                                ("st_test", ORANGE, "ST (hospital, sleep complaints)")):
+        d = ps[ps.split == split]
+        ax.scatter(d.age, d.coverage, s=40, color=color, edgecolor="white", linewidth=1.5, label=label, zorder=3)
+        if len(d) > 2:
+            b = np.polyfit(d.age, d.coverage, 1)
+            xs = np.linspace(d.age.min(), d.age.max(), 2)
+            ax.plot(xs, np.polyval(b, xs), color=color, lw=2, alpha=0.8, zorder=2)
+    ax.set_xlim(ps.age.min() - 4, ps.age.max() + 4)
+    target_line(ax)
+    ax.set_xlabel("Age (years)")
+    ax.set_ylabel("Per-subject coverage")
+    ax.set_title("Coverage by age: the ST gap is not explained by age", loc="left", fontsize=11)
+    ax.legend(loc="lower left", fontsize=8.5)
+    fig.savefig(C.FIGURES / "e3b_age.png")
+    plt.close(fig)
+
+
+def fig_methods():
+    """E4: coverage vs average set size on ST, one point per method."""
+    e4 = pd.read_csv(C.RESULTS / "e4.csv")
+    fig, ax = plt.subplots(figsize=(6.8, 4))
+    ax.grid(axis="x", color="#e6e5e0", lw=0.8)
+    for _, r in e4.iterrows():
+        xerr = [[r.avg_size - r.size_lo], [r.size_hi - r.avg_size]]
+        yerr = [[r.coverage - r.cov_lo], [r.cov_hi - r.coverage]]
+        ax.errorbar(r.avg_size, r.coverage, xerr=xerr, yerr=yerr, fmt="o", ms=8, color=BLUE, ecolor=BLUE,
+                    elinewidth=1.5, capsize=0, zorder=3)
+        # label placement (dx, dy, ha) chosen to avoid overlaps between neighbouring points
+        place = {"Split": (-10, 7, "right"), "Recalibrated": (10, -12, "left"), "ACI (flagged": (10, 8, "left")}
+        dx, dy, ha = next((v for k, v in place.items() if r.method.startswith(k)), (10, 6, "left"))
+        ax.annotate(r.method, (r.avg_size, r.coverage), xytext=(dx, dy), textcoords="offset points",
+                    fontsize=8.5, color=INK, va="center", ha=ha)
+    ax.set_xlim(e4.size_lo.min() - 0.15, e4.size_hi.max() + 0.4)
+    ax.set_ylim(min(e4.cov_lo.min(), 0.75) - 0.02, 0.95)
+    target_line(ax)
+    ax.set_xlabel("Average set size (smaller is more useful)")
+    ax.set_ylabel("Coverage on ST")
+    ax.set_title("Fixes on the hospital population: coverage vs. set size", loc="left", fontsize=11)
+    ax.text(0, -0.2, "Error bars: 95% subject bootstrap; for recalibration, spread over 20 random choices of "
+            "the 4 ST subjects.\nACI uses every true label (full) or only labels of non-singleton sets "
+            f"({e4.loc[e4.method.str.contains('flagged'), 'labeled_share'].item():.0%} of epochs).",
+            transform=ax.transAxes, fontsize=7.5, color=MUTED)
+    fig.savefig(C.FIGURES / "e4_methods.png")
+    plt.close(fig)
+
+
+def fig_recal():
+    """E4r: coverage vs k labeled hospital subjects."""
+    r = pd.read_csv(C.RESULTS / "e4r.csv")
+    fig, ax = plt.subplots(figsize=(6.8, 3.8))
+    series = [(("SC + k ST", "split"), BLUE, "SC calibration + k ST subjects"),
+              (("SC + k ST", "per_stage"), AQUA, "Same, per-stage thresholds"),
+              (("k ST only", "split"), ORANGE, "k ST subjects only")]
+    for (pool, method), color, label in series:
+        d = r[(r.pool == pool) & (r.method == method)].sort_values("k")
+        ax.fill_between(d.k, d.cov_lo, d.cov_hi, color=color, alpha=0.12, lw=0)
+        ax.plot(d.k, d.coverage, "-o", color=color, lw=2, ms=6, label=label, zorder=3)
+        last = d.iloc[-1]
+        ax.annotate(f"{last.coverage:.2f} (size {last.avg_size:.1f})", (last.k, last.coverage),
+                    xytext=(6, 0), textcoords="offset points", va="center", fontsize=8, color=INK)
+    ax.set_xticks([0, 1, 2, 4, 8])
+    ax.set_xlim(-0.3, 10.2)
+    target_line(ax)
+    ax.set_xlabel("k = labeled ST subjects used for calibration (both nights)")
+    ax.set_ylabel("Coverage on remaining ST")
+    ax.set_title("How much hospital data does recalibration need?", loc="left", fontsize=11)
+    ax.legend(loc="lower right", fontsize=8.5)
+    ax.text(0, -0.2, "Lines: mean over 20 random draws of k subjects; bands: 2.5-97.5% of draws.",
+            transform=ax.transAxes, fontsize=7.5, color=MUTED)
+    fig.savefig(C.FIGURES / "e4r_recalibration.png")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     fig_confusion()
     fig_shift()
     fig_drug()
     fig_example_night()
+    if (C.RESULTS / "e4.csv").exists():
+        fig_age()
+        fig_methods()
+        fig_recal()
     print("figures written to", C.FIGURES)

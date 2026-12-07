@@ -46,3 +46,64 @@ class SplitConformal:
 
     def predict(self, probs: np.ndarray) -> np.ndarray:
         return predict_sets(probs, self.qhat)
+
+
+class ClassConditional:
+    """Per-stage calibration: a separate threshold per true stage, from that stage's epochs only.
+
+    Gives 1 - alpha coverage within each stage (under exchangeability), not just on average.
+    """
+
+    def __init__(self, alpha: float = 0.1, n_classes: int = 5):
+        self.alpha = alpha
+        self.n_classes = n_classes
+        self.qhat = None
+
+    def fit(self, probs: np.ndarray, y: np.ndarray) -> "ClassConditional":
+        s = scores(probs, y)
+        self.qhat = np.array([quantile_threshold(s[y == k], self.alpha) for k in range(self.n_classes)])
+        return self
+
+    def predict(self, probs: np.ndarray) -> np.ndarray:
+        return predict_sets(probs, self.qhat)
+
+
+def aci_sets(probs: np.ndarray, y: np.ndarray, night_ids: np.ndarray, cal_scores: np.ndarray,
+             alpha: float = 0.1, gamma: float = 0.005, feedback: np.ndarray | None = None):
+    """Adaptive conformal inference (Gibbs & Candes 2021), run separately on each night in time order.
+
+    Rows must already be sorted by (night, time). alpha_t restarts at `alpha` each night.
+      alpha_{t+1} = alpha_t + gamma * (alpha - err_t)
+    The threshold at step t is the calibration quantile at level 1 - alpha_t; alpha_t <= 0 gives the
+    full set, alpha_t >= 1 the empty set.
+
+    feedback: optional callable(set_row) -> bool deciding whether the true label of this epoch is
+    revealed (partial feedback). alpha_t only updates on epochs whose label is revealed.
+    Returns (sets (N, K) bool, alpha_t trace (N,), labeled mask (N,)).
+    """
+    srt = np.sort(cal_scores)
+    n = len(srt)
+    N, K = probs.shape
+    sets = np.zeros((N, K), dtype=bool)
+    trace = np.empty(N)
+    labeled = np.zeros(N, dtype=bool)
+    a_t, prev = alpha, None
+    for i in range(N):
+        if night_ids[i] != prev:
+            a_t, prev = alpha, night_ids[i]
+        trace[i] = a_t
+        if a_t <= 0:
+            q = np.inf
+        elif a_t >= 1:
+            q = -np.inf
+        else:
+            k = int(np.ceil((n + 1) * (1 - a_t)))
+            q = np.inf if k > n else srt[max(k, 1) - 1]
+        row = (1.0 - probs[i]) <= q
+        sets[i] = row
+        reveal = True if feedback is None else bool(feedback(row))
+        labeled[i] = reveal
+        if reveal:
+            err = 0.0 if row[y[i]] else 1.0
+            a_t = a_t + gamma * (alpha - err)
+    return sets, trace, labeled
